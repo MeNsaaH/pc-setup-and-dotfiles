@@ -17,6 +17,12 @@ test-terraform/
 system-specific-config.yml
 
 
+# Git worktrees
+.worktrees/
+
+# Private secrets map; only lazy.sh is shared
+files/dotfiles/generic/.config/secrets/map*
+
 # Machine-specific git config
 files/dotfiles/generic/.config/git/local
 files/dotfiles/generic/.config/git/gitprofiles/*
