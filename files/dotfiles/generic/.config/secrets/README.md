@@ -105,3 +105,38 @@ control who can ask for it. Keep TTLs short, and keep the cache list small.
 The source keeps its own access control. `lpass` prompts for the master
 password unless its agent is running (`LPASS_AGENT_TIMEOUT`), and the cache
 sits above that prompt.
+
+## Loading on demand
+
+`lazy.sh` resolves variables only when something asks for them, so a new
+shell makes no 1Password call. Each read goes through `from_secrets` in
+`~/.config/direnv/direnvrc`, so the TTL cache applies.
+
+The map, `~/.config/secrets/map`, lists one `VAR=field` per line. A bare field
+appends to `SECRETS_DEFAULT_REF`; a value with a scheme is used as is. The map
+names private items, so it stays on the machine and out of this repository.
+
+```
+GITLAB_TOKEN=gitlab-pat
+TF_TOKEN_app_terraform_io=terraform-cloud-token
+NPM_TOKEN=keychain://npm/token
+```
+
+| Command | Effect |
+|---|---|
+| `se VAR` | Print the value without exporting it |
+| `se-export VAR [VAR...]` | Export values that are not already set |
+| `se-export-all` | Export every variable in the map |
+| `se-run VAR[,VAR] -- cmd` | Export the named variables, then run `cmd` |
+
+`glab`, `jira` and `terraform` are wrapped: each exports its token, then runs
+the real binary. Call them by bare name; a full path skips the wrapper.
+
+Source `lazy.sh` from the shell config that sets `SECRETS_DEFAULT_REF`, and
+point `BASH_ENV` at it so non-interactive bash gets the same functions:
+
+```bash
+export SECRETS_DEFAULT_REF="op://Vault/Item"
+source "$HOME/.config/secrets/lazy.sh"
+export BASH_ENV="$HOME/.config/secrets/lazy.sh"
+```
