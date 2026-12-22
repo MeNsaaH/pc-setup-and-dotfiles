@@ -56,7 +56,9 @@ from_secrets() {
     log_error "from_secrets: build it from ~/.config/secrets/secrets.swift"
     return 1
   fi
-  val="$(secrets read "$ref")" || {
+  # One hour by default, so a reload inside a working session costs no 1Password
+  # prompt. SECRETS_TTL overrides it; `secrets clear` drops entries on demand.
+  val="$(secrets read "$ref" --ttl "${SECRETS_TTL:-3600}")" || {
     log_error "from_secrets: could not read '$ref'; \$$var left unset"
     return 1
   }

@@ -26,7 +26,6 @@ ansible-playbook main.yml -i inventory --ask-become-pass
 
 Secrets
 -------
-
 `secrets` caches secret values in the login keychain, encrypted by the Secure
 Enclave. The reference you pass picks the source: the 1Password CLI, the
 LastPass CLI, an existing keychain item, or a shell command. macOS only, since

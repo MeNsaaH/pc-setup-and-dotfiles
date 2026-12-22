@@ -186,24 +186,6 @@ fi
 
 eval "$(direnv hook zsh)"
 
-# direnv: do not auto-load on cd. Entering a directory loads nothing, so no
-# keychain unlock dialog fires on a directory change and nothing is handed to
-# child processes by accident. Load explicitly with `direnv-load`.
-# The hook below only runs direnv when you LEAVE a loaded directory, which is
-# what unloads the variables again.
-# Note: direnv does not set DIRENV_SHELL, so the target shell is named here.
-_direnv_hook() {
-  local trap_status=$?
-  if [ -n "$DIRENV_DIR" ]; then
-    local loaded_dir="${DIRENV_DIR#-}"
-    if [[ "$PWD" != "$loaded_dir" && "$PWD" != "$loaded_dir"/* ]]; then
-      eval "$(direnv export zsh)"
-    fi
-  fi
-  return $trap_status
-}
-alias direnv-load='eval "$(direnv export zsh)"'
-
 # The next line updates PATH for the Google Cloud SDK.
 if [ -f "$HOME/Downloads/google-cloud-sdk/path.zsh.inc" ]; then . "$HOME/Downloads/google-cloud-sdk/path.zsh.inc"; fi
 
@@ -248,6 +230,8 @@ export PATH="$HOME/.antigravity/antigravity/bin:$PATH"
 # Added by Antigravity IDE
 export PATH="$HOME/.antigravity-ide/antigravity-ide/bin:$PATH"
 source $HOME/.tenv.completion.zsh
+# tenv: install the selected version on first use (`tenv tf use X` does not install)
+export TENV_AUTO_INSTALL=true
 
 # kimi-code
 export PATH="$HOME/.kimi-code/bin:$PATH"
