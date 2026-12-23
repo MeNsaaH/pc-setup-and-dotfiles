@@ -71,3 +71,33 @@ from_secrets() {
 
 # The pre-secrets name, so existing .envrc files keep loading.
 from_se_cache() { from_secrets "$@"; }
+
+# 1Password references, resolved once per load. An .envrc only has to export
+# `KEY=op://vault/item/field` (or a quoted `{{ op://... }}`) and this rewrites
+# it before direnv snapshots the environment. One `op inject` call per load.
+#
+# direnv installs its own EXIT trap to dump the environment, so this chains
+# that trap instead of replacing it, and runs before it. `compgen -e` lists no
+# exported names under direnv's bash, hence the `declare -x` parse.
+__direnv_op_inject() {
+  local name v tpl="" out line
+  while IFS= read -r name; do
+    v=${!name-}
+    case "$v" in
+      op://*)             tpl+="$name=$v"$'\n' ;;
+      *'{{ op://'*' }}'*) v=${v#*\{\{ }; v=${v% \}\}*}; tpl+="$name=$v"$'\n' ;;
+    esac
+  done < <(declare -x | sed -n 's/^declare -x \([A-Za-z_][A-Za-z0-9_]*\).*/\1/p')
+
+  [ -n "$tpl" ] || return 0
+
+  if ! out=$(printf '%s' "$tpl" | op inject --strict); then
+    log_error "op inject failed; 1Password references left unset"
+    while IFS='=' read -r name _; do unset "$name"; done <<< "$tpl"
+    return 0
+  fi
+  while IFS= read -r line; do export "$line"; done <<< "$out"
+}
+
+__direnv_prev_exit=$(trap -p EXIT | sed -n "s/^trap -- '\(.*\)' EXIT$/\1/p")
+trap "__direnv_op_inject; ${__direnv_prev_exit:-:}" EXIT
