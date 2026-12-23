@@ -32,35 +32,59 @@ LastPass CLI, an existing keychain item, or a shell command. macOS only, since
 the encryption key lives in the Secure Enclave. Commands and reference schemes
 are documented in `files/dotfiles/generic/.config/secrets/README.md`.
 
-Build it once per Mac:
+Build it once per Mac. The `op://` path below runs `op` directly and does not
+need it; every other scheme does:
 
 ```bash
 swiftc -O -o ~/.local/bin/secrets ~/.config/secrets/secrets.swift
 codesign --force --sign - ~/.local/bin/secrets
 ```
 
-`~/.config/direnv/direnvrc` defines `from_secrets VAR [ref|field]`, which
-exports a variable from that cache:
+`.zshrc` runs `eval "$(direnv hook zsh)"`, so a `.envrc` loads when you enter
+its directory and unloads when you leave. The file names its references and
+`~/.config/direnv/direnvrc` resolves them, by one of two paths:
 
 ```bash
-# .envrc
-export SECRETS_DEFAULT_REF="op://Employee/CLI tokens"   # or lpass://Shared/GitHub
+# .envrc -- one batched `op inject` for the whole file on load
+export MONO_PUBLIC_KEY=op://Private/<item-id>/MONO_PUBLIC_KEY
 
-from_secrets GITLAB_TOKEN gitlab-pat-zdev        # op://Employee/CLI tokens/gitlab-pat-zdev
+# .envrc -- one `secrets` read per variable, through the TTL cache
 from_secrets PAGERDUTY_API_TOKEN "keychain://PagerDuty/user"
 from_secrets BUILD_TOKEN "cmd://pass show build/token"
+```
+
+Both paths work in the same file; a file with neither makes no external call.
+
+`op://` values, bare or quoted as `{{ op://... }}`, are collected and rewritten
+by a single `op inject --strict` call per load, so the 1Password app authorizes
+once rather than once per variable. That path does not use the `secrets` cache:
+expect two to four seconds per load, and one Touch ID prompt when the app is
+locked. `--strict` refuses a value whose characters would change the structure
+of the environment, and a failed batch leaves every `op://` variable unset.
+
+`from_secrets VAR [ref|field]` exports one variable from that cache, so the TTL
+applies and a reload of a warm cache costs tens of milliseconds per variable:
+
+```bash
+export SECRETS_DEFAULT_REF="op://Employee/CLI tokens"
+# or: export SECRETS_DEFAULT_REF="lpass://Shared/GitHub"
+
+# appends the name: op://Employee/CLI tokens/gitlab-pat-zdev
+from_secrets GITLAB_TOKEN gitlab-pat-zdev
 ```
 
 An argument that contains `://` is used as the whole reference. Otherwise the
 name appends to `SECRETS_DEFAULT_REF`. Set that variable in a machine-local
 file such as `~/.config/zsh/work.zsh`, which `.zshrc` sources when present.
 
-`direnv` does not load on `cd` in this setup. Run `direnv-load` in the
-directory that needs the variables, and the shell hook unloads them when you
-leave it. That keeps keychain and Touch ID prompts off directory changes.
-
 A failed or empty read leaves the variable unset and prints the reason, so a
-missing secret cannot become an empty credential.
+missing secret cannot become an empty credential. A keychain-, LastPass- or
+command-backed read fails that variable alone; a failed `op inject` batch
+unsets every 1Password variable in the same load.
+
+A machine without 1Password names `keychain://service/account` references in
+its own `.envrc` and resolves them with `from_secrets`, so it needs no
+1Password setup at all.
 
 Coding agents
 -------------
